@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Cypher tables now show enumeration labels. A column that returns an enumeration-bound property of a typed variable (`MATCH (p:CNCProduction) RETURN p.AlarmCode.Value AS Alarm`, with or without `.Value` and `AS`) gets the same value mappings as the Data view, so dashboards no longer need hand-made mappings for Atlas codes. Expressions, functions and untyped variables are left as returned.
+
 ## 0.3.0 (2026-11-24)
 
 Breaking: the plugin ID is now `flowsoftware-timebaseatlas-datasource` (was `flowsoftware-atlas-datasource`), so both Timebase plugins read as Timebase products (the Historian's is `flowsoftware-timebasehistorian-datasource`). It installs as a new plugin: data sources and dashboards made with 0.2.0 have to be recreated or pointed at the new type, and the `allow_loading_unsigned_plugins` setting needs the new ID.
