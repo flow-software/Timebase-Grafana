@@ -534,6 +534,9 @@ func (d *Datasource) cypherQuery(ctx context.Context, branch, domain string, qm 
 		}
 	} else {
 		frames = data.Frames{cypherTable("result", res.Columns, rows)}
+		if format != formatSeries {
+			applyCypherTableEnums(frames[0], text, d.kinds(ctx, branch, domain, false))
+		}
 		if format == formatSeries {
 			if frames, err = splitSeries(frames[0]); err != nil {
 				return nil, err
