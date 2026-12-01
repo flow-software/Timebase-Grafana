@@ -184,6 +184,8 @@ export interface TreeNodeData {
   parentId?: string;
   /** Live properties (with stored history) and their value kind. */
   live?: LiveProperty[];
+  /** Static properties: plain values with no history (a person's Specialty). Pickable for Current only. */
+  static?: LiveProperty[];
 }
 
 export interface LiveProperty {
@@ -194,6 +196,8 @@ export interface LiveProperty {
   parts?: Array<{ name: string; kind: LiveProperty['kind'] }>;
   /** The enumeration the value is bound to: shown by label, never averaged. */
   enum?: EnumInfo;
+  /** A static property (no timestamp, no history), offered in Current selections only. */
+  fixed?: boolean;
 }
 
 /** An Atlas enumeration type: stored keys and their labels. */

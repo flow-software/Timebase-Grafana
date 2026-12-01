@@ -763,7 +763,9 @@ function PropertyRow({
         .join(', ')}${en.members.length > 4 ? ', …' : ''}`
     : prop.kind === 'record'
       ? 'record: one column per part'
-      : prop.kind;
+      : prop.fixed
+        ? `${prop.kind}, fixed value`
+        : prop.kind;
   return (
     <li>
       <div

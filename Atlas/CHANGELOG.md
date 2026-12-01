@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Cypher tables now show enumeration labels. A column that returns an enumeration-bound property of a typed variable (`MATCH (p:CNCProduction) RETURN p.AlarmCode.Value AS Alarm`, with or without `.Value` and `AS`) gets the same value mappings as the Data view, so dashboards no longer need hand-made mappings for Atlas codes. Expressions, functions and untyped variables are left as returned.
+- Data > Current: a record property that holds several rows (MaintainX `LiveOpenWorkOrders`: one row per open work order) now gives one table row per record row in the Columns layout, ordered by the row's sequential number, and numbered parts in the Rows layout. It used to show one work order per machine, because Atlas's plain node read returns only one row; the plugin now reads records with a typed `UNWIND`.
+- Data > Current: static properties (plain values with no history, such as a person's `Specialty` or a machine's `SerialNumber`) can be picked in the selection tree, marked "fixed value", and type or nested picks of them are read. Trend still offers only properties with history.
 
 ## 0.3.0 (2026-11-24)
 

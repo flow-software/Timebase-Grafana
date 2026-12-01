@@ -804,7 +804,7 @@ func TestExpandPicksNestedAndType(t *testing.T) {
 		{Instance: "CNC01", Scope: "nested", Property: "RPM"},
 		{Instance: "Plain", Property: "X"},
 		{Instance: "CNC02", Scope: "nested", NestedType: "urn:x:CNCProduction", Property: "FeedRate"},
-	})
+	}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

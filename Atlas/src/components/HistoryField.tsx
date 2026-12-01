@@ -19,6 +19,8 @@ interface Props {
   instancesOnly?: boolean;
   /** The modal's view when nothing is picked yet. */
   defaultView?: View;
+  /** Current values: also offer static properties (no history), which Trend cannot draw. */
+  includeStatic?: boolean;
 }
 
 /** Chips shown before "+N more". */
@@ -31,7 +33,16 @@ const MAX_CHIPS = 12;
  * "type:CNCProduction/FeedRate"). A whole-instance chip can be switched to
  * include everything nested under it.
  */
-export function HistoryField({ datasource, branch, domain, value, onChange, instancesOnly, defaultView }: Props) {
+export function HistoryField({
+  datasource,
+  branch,
+  domain,
+  value,
+  onChange,
+  instancesOnly,
+  defaultView,
+  includeStatic,
+}: Props) {
   const styles = useStyles2(getStyles);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
@@ -192,7 +203,7 @@ export function HistoryField({ datasource, branch, domain, value, onChange, inst
       <HistoryBrowser
         isOpen={open}
         title={`${instancesOnly ? 'Instances' : 'Instances and properties'} in ${domain}${branch ? ` @ ${branch}` : ''}`}
-        nodes={current?.nodes}
+        nodes={includeStatic ? withStatic(current?.nodes) : current?.nodes}
         loading={!!current?.loading}
         error={current?.error}
         selection={value}
@@ -347,3 +358,13 @@ const getStyles = (theme: GrafanaTheme2) => {
     prop: css({ color: theme.colors.text.secondary, whiteSpace: 'nowrap' }),
   };
 };
+
+/**
+ * Current selections can show static properties too: they are listed with
+ * the live ones, marked fixed, so the modal treats them the same way.
+ */
+export function withStatic(nodes?: TreeNodeData[]): TreeNodeData[] | undefined {
+  return nodes?.map((n) =>
+    n.static?.length ? { ...n, live: [...(n.live ?? []), ...n.static.map((s) => ({ ...s, fixed: true }))] } : n
+  );
+}

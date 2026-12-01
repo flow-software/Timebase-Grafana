@@ -103,8 +103,9 @@ const (
 // expandPicks resolves nested and type picks into plain instance picks, in
 // tree order, using the cached instance tree. With a property, only
 // instances that have it as a live value are kept, so a scope does not
-// report every instance that lacks it.
-func (d *Datasource) expandPicks(ctx context.Context, branch, domain string, picks []historyPick) ([]historyPick, error) {
+// report every instance that lacks it. withStatic (Current selections) also
+// accepts static properties, which have a value but no history.
+func (d *Datasource) expandPicks(ctx context.Context, branch, domain string, picks []historyPick, withStatic bool) ([]historyPick, error) {
 	dynamic := false
 	for _, p := range picks {
 		if p.Scope == pickNested || p.Scope == pickType {
@@ -127,6 +128,13 @@ func (d *Datasource) expandPicks(ctx context.Context, branch, domain string, pic
 		for _, l := range byID[id].Live {
 			if l.Name == prop {
 				return true
+			}
+		}
+		if withStatic {
+			for _, l := range byID[id].Static {
+				if l.Name == prop {
+					return true
+				}
 			}
 		}
 		return false
@@ -331,7 +339,7 @@ func (d *Datasource) scopeNodes(ctx context.Context, branch, domain string, qm q
 // targets. A pick without a property takes every live property of the
 // instance. The notice names picks that give no series.
 func (d *Datasource) selectionTargets(ctx context.Context, branch, domain string, picks []historyPick) ([]historyTarget, map[string]string, string, error) {
-	picks, err := d.expandPicks(ctx, branch, domain, picks)
+	picks, err := d.expandPicks(ctx, branch, domain, picks, false)
 	if err != nil {
 		return nil, nil, "", err
 	}

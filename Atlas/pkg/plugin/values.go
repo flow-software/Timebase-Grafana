@@ -314,7 +314,7 @@ func jsonText(v any) string {
 // property; a property pick shows only that property (a record expands into
 // its parts). Instances keep the order they were picked in.
 func (d *Datasource) selectionValues(ctx context.Context, branch, domain string, qm queryModel) (data.Frames, error) {
-	picks, err := d.expandPicks(ctx, branch, domain, qm.Selection)
+	picks, err := d.expandPicks(ctx, branch, domain, qm.Selection, true)
 	if err != nil {
 		return nil, err
 	}
@@ -373,11 +373,18 @@ func (d *Datasource) selectionValues(ctx context.Context, branch, domain string,
 		nodes = append(nodes, n)
 	}
 
+	// Records with several rows (open work orders) are read in full: one
+	// table row per record row in Columns, numbered parts in Rows.
+	multi, err := d.recordLists(ctx, branch, domain, nodes)
+	if err != nil {
+		return nil, err
+	}
 	enumOf := d.kinds(ctx, branch, domain, false).enumInfoOf
 	var frame *data.Frame
 	if qm.Layout == layoutColumns {
-		frame = nodesTable("values", nodes, tableOptions{IncludeQuality: qm.IncludeQuality, IncludeTime: qm.IncludeTime})
-		applyTableEnums(frame, nodes, enumOf)
+		rows := recordRows(nodes, multi)
+		frame = nodesTable("values", rows, tableOptions{IncludeQuality: qm.IncludeQuality, IncludeTime: qm.IncludeTime})
+		applyTableEnums(frame, rows, enumOf)
 	} else {
 		frame = rowsTable("values", nodes, len(nodes) > 1, enumOf)
 	}
