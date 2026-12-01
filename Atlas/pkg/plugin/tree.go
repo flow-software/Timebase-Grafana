@@ -18,6 +18,51 @@ type TreeNode struct {
 	ParentID string `json:"parentId,omitempty"`
 	// Live (timestamp/value/quality) properties, for picking History series.
 	Live []LiveProperty `json:"live,omitempty"`
+	// Static properties: plain values with no timestamp or history (a
+	// person's Specialty, a machine's serial number). Offered for Current
+	// selections only; Trend has nothing to draw for them.
+	Static []LiveProperty `json:"static,omitempty"`
+}
+
+// staticProperties lists the plain values of a node (text, number,
+// boolean) that are not live properties, sorted by name. Empty values are
+// left out: an unset static property has nothing to show.
+func staticProperties(m map[string]any, live []LiveProperty, declared *kindResolver) []LiveProperty {
+	isLive := make(map[string]bool, len(live))
+	for _, l := range live {
+		isLive[l.Name] = true
+	}
+	typeID := str(m["typeId"])
+	var out []LiveProperty
+	for k, v := range m {
+		if nodeMetaKeys[k] || isLive[k] || !labelPattern.MatchString(k) {
+			continue
+		}
+		kind := scalarKind(v)
+		if kind == "" {
+			continue
+		}
+		if dk := declared.kind(typeID, k); dk != "" && dk != "record" {
+			kind = dk
+		}
+		out = append(out, LiveProperty{Name: k, Kind: kind, Enum: declared.enumInfoOf(typeID, k)})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
+// scalarKind is the kind of a plain value, or "" for anything else
+// (null, compounds, lists).
+func scalarKind(v any) string {
+	switch v.(type) {
+	case string:
+		return "text"
+	case float64, int, int64:
+		return "number"
+	case bool:
+		return "boolean"
+	}
+	return ""
 }
 
 // LiveProperty is a property with stored history and the kind of its value.
@@ -80,6 +125,7 @@ func (d *Datasource) instanceTree(ctx context.Context, branch, domain string) ([
 
 	labels := map[string]string{}
 	live := map[string][]LiveProperty{}
+	static := map[string][]LiveProperty{}
 	declared := d.kinds(ctx, branch, domain, false)
 	res, err := d.client.Query(ctx, branch, domain, "MATCH (n) RETURN n", nil)
 	if err != nil {
@@ -108,6 +154,7 @@ func (d *Datasource) instanceTree(ctx context.Context, branch, domain string) ([
 				}
 				live[id] = append(live[id], lp)
 			}
+			static[id] = staticProperties(m, live[id], declared)
 		}
 	}
 
@@ -149,7 +196,7 @@ func (d *Datasource) instanceTree(ctx context.Context, branch, domain string) ([
 
 	out := make([]TreeNode, len(items))
 	for i, it := range items {
-		out[i] = TreeNode{ID: it.ElementID, Label: labels[it.ElementID], Type: shortName(it.TypeURI), ParentID: parent[it.ElementID], Live: live[it.ElementID]}
+		out[i] = TreeNode{ID: it.ElementID, Label: labels[it.ElementID], Type: shortName(it.TypeURI), ParentID: parent[it.ElementID], Live: live[it.ElementID], Static: static[it.ElementID]}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return strings.ToLower(nodeName(out[i])) < strings.ToLower(nodeName(out[j])) })
 	return out, nil

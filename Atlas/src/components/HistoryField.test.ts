@@ -1,4 +1,4 @@
-import { parsePick, suggestions } from './HistoryField';
+import { parsePick, suggestions, withStatic } from './HistoryField';
 import { upgrade } from './QueryEditor';
 
 describe('parsePick', () => {
@@ -93,5 +93,26 @@ describe('enumTree', () => {
       { id: 'ModeEnum', label: 'Mode', type: 'enumeration' },
       { id: 'ModeEnum\u00001', label: 'Automatic', type: 'member', parentId: 'ModeEnum' },
     ]);
+  });
+});
+
+describe('withStatic', () => {
+  it('lists static properties after the live ones, marked fixed, for Current selections', () => {
+    const nodes = [
+      {
+        id: 'person-maria',
+        type: 'Technician',
+        live: [{ name: 'LiveUser', kind: 'record' as const }],
+        static: [{ name: 'Specialty', kind: 'text' as const }],
+      },
+      { id: 'CNC01', type: 'CNCMachine' },
+    ];
+    const out = withStatic(nodes)!;
+    expect(out[0].live).toEqual([
+      { name: 'LiveUser', kind: 'record' },
+      { name: 'Specialty', kind: 'text', fixed: true },
+    ]);
+    expect(out[1]).toBe(nodes[1]);
+    expect(withStatic(undefined)).toBeUndefined();
   });
 });

@@ -278,6 +278,7 @@ export function QueryEditor({ query: saved, onChange, onRunQuery, datasource, da
                 domain={domain}
                 value={query.selection ?? []}
                 onChange={(selection) => update({ selection, properties: undefined })}
+                includeStatic={queryType !== 'history'}
               />
             </InlineField>
           </Stack>
