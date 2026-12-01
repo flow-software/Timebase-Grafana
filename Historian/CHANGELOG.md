@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.1.0 (2026-12-01)
+
+- Tree browser: the dashboard's variables are listed in a **Dashboard variables** section above the tags, each with its current values, and can be ticked like a tag, as in the Atlas data source. A ticked `$variable` reads every tag it holds when the query runs. The section follows the search box and is hidden while a field filter is set.
+
 ## 3.0.0 (2026-11-24)
 
 Breaking: the plugin ID is now `flowsoftware-timebasehistorian-datasource` (was `flowsoftware-timebase-datasource`), so the ID says which Timebase product it reads. It installs as a new plugin: data sources, dashboards and alert rules made with 2.x have to be recreated or pointed at the new type, and the `allow_loading_unsigned_plugins` setting needs the new ID.

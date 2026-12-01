@@ -11,6 +11,7 @@ import { merge, Observable } from 'rxjs';
 
 import { liveChannelPath } from './live';
 import { DEFAULT_QUERY, I3xOptions, I3xQuery, ObjectOption } from './types';
+import { DashboardVariable } from './variables';
 
 // Joins the values of a multi-value variable so they can be split apart
 // again. ElementIds can contain commas and spaces, so neither is safe.
@@ -77,6 +78,18 @@ export class DataSource extends DataSourceWithBackend<I3xQuery, I3xOptions> {
         .split(SEPARATOR)
     );
     return { ...query, elementIds };
+  }
+
+  /** The dashboard's variables and their current values, for the tree browser. */
+  dashboardVariables(): DashboardVariable[] {
+    const srv = getTemplateSrv();
+    return srv.getVariables().map((v) => ({
+      name: v.name,
+      values: srv
+        .replace('$' + v.name, {}, (value: string | string[]) => (Array.isArray(value) ? value.join(SEPARATOR) : value))
+        .split(SEPARATOR)
+        .filter((x) => x !== ''),
+    }));
   }
 
   filterQuery(query: I3xQuery): boolean {

@@ -54,6 +54,8 @@ Turn on **Live** to stream new values into the panel as the historian records th
 
 Tag names can contain dashboard variables, such as `$site:Line1.Speed`. A multi-value variable expands to one tag per selected value.
 
+A variable whose values are whole tag names, such as `CNC:CNC01.FeedRate`, is listed under **Dashboard variables** at the top of the tree browser with its current values. Tick it like a tag; the query reads every tag it holds when it runs.
+
 ## Alerting
 
 Create an alert rule with this data source as query A, add a *Reduce* expression (for example *Last*) and a *Threshold*. Leave **Quality field** off in alert queries.

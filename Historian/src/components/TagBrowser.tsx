@@ -18,6 +18,7 @@ import { FieldFacet, fieldFacets, FieldPicks, matchesPicks } from '../fieldFacet
 import { systemTagMatcher } from '../systemTags';
 import { buildTree, filterTree, pruneEmpty, TreeNode } from '../tree';
 import { ObjectOption } from '../types';
+import { DashboardVariable, listOf, wholeVariableName } from '../variables';
 import { timebase } from './timebase';
 
 const LOGO = 'public/plugins/flowsoftware-timebasehistorian-datasource/img/logo.svg';
@@ -26,6 +27,8 @@ const TITLE = 'Tree browser';
 interface Props {
   isOpen: boolean;
   objects: ObjectOption[];
+  /** The dashboard's variables, listed above the tree so they can be ticked like tags. */
+  variables?: DashboardVariable[];
   /** The query's current ElementIds, which may include $variables and custom ids. */
   selected: string[];
   onApply: (elementIds: string[]) => void;
@@ -48,7 +51,16 @@ interface Row {
   depth: number;
 }
 
-export function TagBrowser({ isOpen, objects, selected, onApply, onDismiss, initialPicks, onPicksChange }: Props) {
+export function TagBrowser({
+  isOpen,
+  objects,
+  variables = [],
+  selected,
+  onApply,
+  onDismiss,
+  initialPicks,
+  onPicksChange,
+}: Props) {
   const styles = useStyles2(getStyles);
   const systemIds = useMemo(() => {
     const isSystem = systemTagMatcher(objects);
@@ -98,6 +110,14 @@ export function TagBrowser({ isOpen, objects, selected, onApply, onDismiss, init
   const [checked, setChecked] = useState<Set<string>>(() => new Set(selected));
 
   const visible = useMemo(() => filterTree(fieldTree, search), [fieldTree, search]);
+
+  // Each variable is picked as "$name", or as "${name}" if the query already has it that way.
+  const varRows = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return variables
+      .filter((v) => !term || v.name.toLowerCase().includes(term))
+      .map((v) => ({ ...v, id: selected.find((id) => wholeVariableName(id) === v.name) ?? '$' + v.name }));
+  }, [variables, selected, search]);
   // While searching or filtering every match is shown, so the tree opens itself.
   const searching = search.trim() !== '' || picking;
 
@@ -138,13 +158,18 @@ export function TagBrowser({ isOpen, objects, selected, onApply, onDismiss, init
     // panels and legends do not reshuffle when one tag is added.
     const kept = selected.filter((id) => checked.has(id));
     const keptSet = new Set(kept);
-    const added = tree.flatMap((n) => n.tagIds).filter((id) => checked.has(id) && !keptSet.has(id));
-    // Variables and typed ids are not in the tree; they stay unless unticked here.
+    const added = [...tree.flatMap((n) => n.tagIds), ...varRows.map((v) => v.id)].filter(
+      (id) => checked.has(id) && !keptSet.has(id)
+    );
+    // Typed ids are not in the tree; they stay unless cleared here.
     onApply([...kept, ...added]);
   };
 
   const tagCount = tree.reduce((n, t) => n + t.tagIds.length, 0);
   const pickedInTree = tree.flatMap((n) => n.tagIds).filter((id) => checked.has(id)).length;
+  const pickedVars = variables.filter((v) => Array.from(checked).some((id) => wholeVariableName(id) === v.name)).length;
+  // Field filters narrow tags only, so variables are hidden while one is set.
+  const showVars = varRows.length > 0 && !picking;
 
   return (
     <Modal
@@ -217,7 +242,8 @@ export function TagBrowser({ isOpen, objects, selected, onApply, onDismiss, init
       <div className={styles.summary}>
         {searching
           ? `${visible.reduce((n, t) => n + t.tagIds.length, 0)} matching tags`
-          : 'Tick a tag, or a folder for every tag in it. Open a folder to pick single tags.'}
+          : 'Tick a tag, or a folder for every tag in it. Open a folder to pick single tags.' +
+            (showVars ? ' A ticked $variable reads every tag it holds when the query runs.' : '')}
       </div>
       <div
         className={styles.list}
@@ -226,6 +252,34 @@ export function TagBrowser({ isOpen, objects, selected, onApply, onDismiss, init
         // Each field filter row takes room from the list, so the modal keeps its height.
         style={{ height: `calc(55vh - ${Object.keys(picks).length * 36}px)` }}
       >
+        {showVars && (
+          <>
+            <div className={styles.section}>Dashboard variables</div>
+            {varRows.map((v) => {
+              const on = checked.has(v.id);
+              const title = `${v.id}: every tag the variable holds when the query runs`;
+              return (
+                <div
+                  key={'var:' + v.name}
+                  role="treeitem"
+                  aria-level={1}
+                  aria-selected={on}
+                  className={on ? `${styles.row} ${styles.selected}` : styles.row}
+                  title={title}
+                >
+                  <span className={styles.chevronSpace} />
+                  <Checkbox value={on} aria-label={`Select ${v.id}`} onChange={() => setTags([v.id], !on)} />
+                  <Icon name="dollar-alt" className={styles.varIcon} />
+                  <span className={styles.label} onClick={() => setTags([v.id], !on)}>
+                    ${v.name}
+                    <span className={styles.description}>now {listOf(v.values)}</span>
+                  </span>
+                </div>
+              );
+            })}
+            <div className={styles.section}>Tags</div>
+          </>
+        )}
         {rows.length === 0 && (
           <div className={styles.empty}>{tagCount === 0 ? 'The server lists no tags.' : 'No tags match.'}</div>
         )}
@@ -288,7 +342,12 @@ export function TagBrowser({ isOpen, objects, selected, onApply, onDismiss, init
       <Modal.ButtonRow
         leftItems={
           <div className={styles.footer}>
-            <span>{pickedInTree === 0 ? 'Nothing selected' : `${pickedInTree} of ${tagCount} tags selected`}</span>
+            <span>
+              {pickedInTree === 0 && pickedVars === 0
+                ? 'Nothing selected'
+                : `${pickedInTree} of ${tagCount} tags selected` +
+                  (pickedVars > 0 ? `, plus ${plural(pickedVars, 'variable')}` : '')}
+            </span>
             {checked.size > 0 && (
               <Button size="sm" variant="secondary" fill="text" onClick={() => setChecked(new Set())}>
                 Clear
@@ -411,6 +470,15 @@ const getStyles = (theme: GrafanaTheme2) => {
       '&:hover': { background: colorManipulator.alpha(tb.blue, 0.18) },
     }),
     tagIcon: css({ color: tb.blue, flexShrink: 0 }),
+    varIcon: css({ color: tb.orange, flexShrink: 0 }),
+    section: css({
+      color: theme.colors.text.secondary,
+      fontSize: theme.typography.bodySmall.fontSize,
+      fontWeight: theme.typography.fontWeightMedium,
+      textTransform: 'uppercase',
+      letterSpacing: '0.04em',
+      padding: theme.spacing(0.75, 1, 0.25),
+    }),
     footer: css({
       display: 'flex',
       alignItems: 'center',

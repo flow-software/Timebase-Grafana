@@ -100,6 +100,7 @@ export function QueryEditor({ datasource, query, onChange, onRunQuery }: Props) 
         <TagBrowser
           isOpen
           objects={objects}
+          variables={datasource.dashboardVariables()}
           selected={elementIds}
           initialPicks={fieldPicks}
           onPicksChange={(picks) => {
