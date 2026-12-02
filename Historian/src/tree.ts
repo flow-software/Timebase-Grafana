@@ -7,6 +7,11 @@ export interface TreeNode {
   /** Set for nodes backed by a real i3X object; unset for virtual path folders. */
   elementId?: string;
   isTag: boolean;
+  /**
+   * Folders: the start every ElementId under it shares, such as "CNC:CNC01"
+   * for the CNC01 folder of the CNC dataset. Unset when the ids give none.
+   */
+  prefix?: string;
   children: TreeNode[];
   /** ElementIds of every tag at or below this node, in tree order. */
   tagIds: string[];
@@ -60,13 +65,19 @@ export function buildTree(objects: ObjectOption[]): TreeNode[] {
     const usable = parentObj && !visiting.has(parentObj.elementId) ? parentObj : undefined;
     const parentNode = usable ? place(usable, visiting) : root;
 
-    const segments = pathSegments(obj, usable);
+    const { segments, head } = pathSegments(obj, usable);
     let cur = parentNode;
-    for (const seg of segments.slice(0, -1)) {
+    segments.slice(0, -1).forEach((seg, i) => {
       cur = child(cur, seg, false);
-    }
+      if (head !== undefined && !cur.prefix) {
+        cur.prefix = head + segments.slice(0, i + 1).join('.');
+      }
+    });
     const node = child(cur, segments[segments.length - 1], !obj.isFolder);
     node.elementId = obj.elementId;
+    if (obj.isFolder) {
+      node.prefix = obj.elementId;
+    }
 
     placed.set(obj.elementId, node);
     visiting.delete(obj.elementId);
@@ -84,16 +95,23 @@ function newNode(key: string, label: string, isTag: boolean): TreeNode {
   return { key, label, isTag, children: [], tagIds: [] };
 }
 
-function pathSegments(obj: ObjectOption, parent?: ObjectOption): string[] {
+/**
+ * The names of the folders (then the object) between the parent and the
+ * object, and the part of the ElementId before the first of them, which
+ * gives each virtual folder its prefix. No head when the path has gaps.
+ */
+function pathSegments(obj: ObjectOption, parent?: ObjectOption): { segments: string[]; head?: string } {
   const id = obj.elementId;
   if (parent && id.length > parent.elementId.length && id.startsWith(parent.elementId)) {
-    const rest = id.slice(parent.elementId.length).replace(/^[:./]+/, '');
-    const parts = rest.split('.').filter((p) => p !== '');
+    const after = id.slice(parent.elementId.length);
+    const lead = /^[:./]*/.exec(after)![0];
+    const all = after.slice(lead.length).split('.');
+    const parts = all.filter((p) => p !== '');
     if (parts.length > 0) {
-      return parts;
+      return { segments: parts, head: parts.length === all.length ? parent.elementId + lead : undefined };
     }
   }
-  return [obj.displayName || id];
+  return { segments: [obj.displayName || id] };
 }
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });

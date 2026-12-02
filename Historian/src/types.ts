@@ -1,7 +1,10 @@
 import { DataSourceJsonData } from '@grafana/data';
 import { DataQuery } from '@grafana/schema';
 
-export type I3xQueryType = 'history';
+export type I3xQueryType = 'history' | 'variable';
+
+/** What a Historian dashboard variable lists. */
+export type VariableMode = 'folders' | 'tags';
 
 export interface I3xQuery extends DataQuery {
   queryType?: I3xQueryType;
@@ -13,6 +16,10 @@ export interface I3xQuery extends DataQuery {
   badQualityAsNull?: boolean;
   /** Stream new values into the panel as they arrive (Grafana Live). */
   live?: boolean;
+  /** Variables only: list folders under parentFolders, or the picked tags (elementIds). */
+  variableMode?: VariableMode;
+  /** Variables in folders mode: the ElementId prefixes of the parent folders, such as "CNC". May contain $variables. */
+  parentFolders?: string[];
 }
 
 export const DEFAULT_QUERY: Partial<I3xQuery> = {

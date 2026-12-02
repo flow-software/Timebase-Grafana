@@ -18,7 +18,7 @@ import { FieldFacet, fieldFacets, FieldPicks, matchesPicks } from '../fieldFacet
 import { systemTagMatcher } from '../systemTags';
 import { buildTree, filterTree, pruneEmpty, TreeNode } from '../tree';
 import { ObjectOption } from '../types';
-import { DashboardVariable, listOf, wholeVariableName } from '../variables';
+import { DashboardVariable, hasVariable, listOf, sortVariables, wholeVariableName } from '../variables';
 import { timebase } from './timebase';
 
 const LOGO = 'public/plugins/flowsoftware-timebasehistorian-datasource/img/logo.svg';
@@ -105,39 +105,50 @@ export function TagBrowser({
   );
   const byId = useMemo(() => new Map(objects.map((o) => [o.elementId, o])), [objects]);
   const [search, setSearch] = useState('');
-  // Top-level nodes (datasets) start open so the first click is useful.
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(tree.map((n) => n.key)));
+
+  // Variables holding tags are ticked whole; variables holding folders
+  // (such as $machine = CNC01) open like a folder showing that folder's
+  // tags, and a tag picked there is read for every folder the variable holds.
+  const sorted = useMemo(
+    () => sortVariables(variables, tree, new Set(objects.filter((o) => !o.isFolder).map((o) => o.elementId)), selected),
+    [variables, tree, objects, selected]
+  );
+  const varInfo = useMemo(
+    () => new Map(sorted.folders.map((f) => [f.tree.key, { values: f.values, example: f.example.label }])),
+    [sorted]
+  );
+  const examples = useMemo(() => new Map(sorted.folders.flatMap((f) => Array.from(f.examples))), [sorted]);
+  const varTrees = useMemo(() => sorted.folders.map((f) => f.tree), [sorted]);
+
+  // Top-level nodes (datasets) start open so the first click is useful, and
+  // so do variables with picks under them.
+  const [expanded, setExpanded] = useState<Set<string>>(
+    () =>
+      new Set([
+        ...tree.map((n) => n.key),
+        ...varTrees.filter((t) => t.tagIds.some((id) => selected.includes(id))).map((t) => t.key),
+      ])
+  );
   const [checked, setChecked] = useState<Set<string>>(() => new Set(selected));
 
   const visible = useMemo(() => filterTree(fieldTree, search), [fieldTree, search]);
+  const visibleVarTrees = useMemo(() => filterTree(varTrees, search), [varTrees, search]);
 
-  // Each variable is picked as "$name", or as "${name}" if the query already has it that way.
+  // Each tag variable is picked as "$name", or as "${name}" if the query already has it that way.
   const varRows = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return variables
+    return sorted.tags
       .filter((v) => !term || v.name.toLowerCase().includes(term))
       .map((v) => ({ ...v, id: selected.find((id) => wholeVariableName(id) === v.name) ?? '$' + v.name }));
-  }, [variables, selected, search]);
+  }, [sorted, selected, search]);
   // While searching or filtering every match is shown, so the tree opens itself.
   const searching = search.trim() !== '' || picking;
 
-  const rows = useMemo(() => {
-    const out: Row[] = [];
-    const walk = (nodes: TreeNode[], depth: number) => {
-      for (const node of nodes) {
-        if (out.length > MAX_ROWS) {
-          return;
-        }
-        out.push({ node, depth });
-        // While searching every match is shown, so the tree opens itself.
-        if (!node.isTag && (searching || expanded.has(node.key))) {
-          walk(node.children, depth + 1);
-        }
-      }
-    };
-    walk(visible, 0);
-    return out;
-  }, [visible, expanded, searching]);
+  const rows = useMemo(() => flattenTree(visible, expanded, searching), [visible, expanded, searching]);
+  const varTreeRows = useMemo(
+    () => flattenTree(visibleVarTrees, expanded, searching),
+    [visibleVarTrees, expanded, searching]
+  );
 
   const toggleExpanded = (key: string) =>
     setExpanded((prev) => {
@@ -158,18 +169,80 @@ export function TagBrowser({
     // panels and legends do not reshuffle when one tag is added.
     const kept = selected.filter((id) => checked.has(id));
     const keptSet = new Set(kept);
-    const added = [...tree.flatMap((n) => n.tagIds), ...varRows.map((v) => v.id)].filter(
-      (id) => checked.has(id) && !keptSet.has(id)
-    );
+    const added = [
+      ...tree.flatMap((n) => n.tagIds),
+      ...varTrees.flatMap((t) => t.tagIds),
+      ...sorted.tags.map((v) => selected.find((id) => wholeVariableName(id) === v.name) ?? '$' + v.name),
+    ].filter((id) => checked.has(id) && !keptSet.has(id));
     // Typed ids are not in the tree; they stay unless cleared here.
     onApply([...kept, ...added]);
   };
 
+  const renderRow = ({ node, depth }: Row) => {
+    const all = node.tagIds.length > 0 && node.tagIds.every((id) => checked.has(id));
+    const some = !all && node.tagIds.some((id) => checked.has(id));
+    const isOpenNode = searching || expanded.has(node.key);
+    const info = node.elementId ? byId.get(examples.get(node.elementId) ?? node.elementId) : undefined;
+    const asVar = varInfo.get(node.key);
+    return (
+      <div
+        key={node.key}
+        role="treeitem"
+        aria-level={depth + 1}
+        aria-expanded={node.isTag ? undefined : isOpenNode}
+        aria-selected={all}
+        className={all ? `${styles.row} ${styles.selected}` : styles.row}
+        style={{ paddingLeft: depth * 20 }}
+        title={
+          asVar
+            ? `A tag picked under ${node.label} is read for every folder it holds when the query runs`
+            : [node.elementId, info?.description, fieldsText(info?.fields)].filter(Boolean).join(' · ') || undefined
+        }
+      >
+        {node.isTag ? (
+          <span className={styles.chevronSpace} />
+        ) : (
+          <IconButton
+            name={isOpenNode ? 'angle-down' : 'angle-right'}
+            aria-label={isOpenNode ? `Collapse ${node.label}` : `Expand ${node.label}`}
+            onClick={() => toggleExpanded(node.key)}
+            disabled={searching}
+          />
+        )}
+        <Checkbox
+          value={all}
+          indeterminate={some}
+          disabled={node.tagIds.length === 0}
+          aria-label={`Select ${node.label}`}
+          onChange={() => setTags(node.tagIds, !all)}
+        />
+        <Icon
+          name={asVar ? 'dollar-alt' : node.isTag ? 'chart-line' : isOpenNode ? 'folder-open' : 'folder'}
+          className={asVar ? styles.varIcon : node.isTag ? styles.tagIcon : styles.icon}
+        />
+        <span
+          className={styles.label}
+          onClick={() => (node.isTag ? setTags(node.tagIds, !all) : !searching && toggleExpanded(node.key))}
+        >
+          {node.label}
+          {info?.description && <span className={styles.description}>{info.description}</span>}
+          {asVar && (
+            <span className={styles.description}>
+              now {listOf(asVar.values)} · showing the tags of {asVar.example}
+            </span>
+          )}
+        </span>
+        {node.isTag && info?.unit && <span className={styles.count}>{info.unit}</span>}
+        {!node.isTag && <span className={styles.count}>{node.tagIds.length}</span>}
+      </div>
+    );
+  };
+
   const tagCount = tree.reduce((n, t) => n + t.tagIds.length, 0);
   const pickedInTree = tree.flatMap((n) => n.tagIds).filter((id) => checked.has(id)).length;
-  const pickedVars = variables.filter((v) => Array.from(checked).some((id) => wholeVariableName(id) === v.name)).length;
+  const pickedVars = Array.from(checked).filter(hasVariable).length;
   // Field filters narrow tags only, so variables are hidden while one is set.
-  const showVars = varRows.length > 0 && !picking;
+  const showVars = varRows.length + varTreeRows.length > 0 && !picking;
 
   return (
     <Modal
@@ -243,7 +316,7 @@ export function TagBrowser({
         {searching
           ? `${visible.reduce((n, t) => n + t.tagIds.length, 0)} matching tags`
           : 'Tick a tag, or a folder for every tag in it. Open a folder to pick single tags.' +
-            (showVars ? ' A ticked $variable reads every tag it holds when the query runs.' : '')}
+            (showVars ? ' Picks under a $variable are read for every value it holds.' : '')}
       </div>
       <div
         className={styles.list}
@@ -277,63 +350,14 @@ export function TagBrowser({
                 </div>
               );
             })}
+            {varTreeRows.slice(0, MAX_ROWS).map(renderRow)}
             <div className={styles.section}>Tags</div>
           </>
         )}
         {rows.length === 0 && (
           <div className={styles.empty}>{tagCount === 0 ? 'The server lists no tags.' : 'No tags match.'}</div>
         )}
-        {rows.slice(0, MAX_ROWS).map(({ node, depth }) => {
-          const all = node.tagIds.length > 0 && node.tagIds.every((id) => checked.has(id));
-          const some = !all && node.tagIds.some((id) => checked.has(id));
-          const isOpenNode = searching || expanded.has(node.key);
-          const info = node.elementId ? byId.get(node.elementId) : undefined;
-          return (
-            <div
-              key={node.key}
-              role="treeitem"
-              aria-level={depth + 1}
-              aria-expanded={node.isTag ? undefined : isOpenNode}
-              aria-selected={all}
-              className={all ? `${styles.row} ${styles.selected}` : styles.row}
-              style={{ paddingLeft: depth * 20 }}
-              title={
-                [node.elementId, info?.description, fieldsText(info?.fields)].filter(Boolean).join(' · ') || undefined
-              }
-            >
-              {node.isTag ? (
-                <span className={styles.chevronSpace} />
-              ) : (
-                <IconButton
-                  name={isOpenNode ? 'angle-down' : 'angle-right'}
-                  aria-label={isOpenNode ? `Collapse ${node.label}` : `Expand ${node.label}`}
-                  onClick={() => toggleExpanded(node.key)}
-                  disabled={searching}
-                />
-              )}
-              <Checkbox
-                value={all}
-                indeterminate={some}
-                disabled={node.tagIds.length === 0}
-                aria-label={`Select ${node.label}`}
-                onChange={() => setTags(node.tagIds, !all)}
-              />
-              <Icon
-                name={node.isTag ? 'chart-line' : isOpenNode ? 'folder-open' : 'folder'}
-                className={node.isTag ? styles.tagIcon : styles.icon}
-              />
-              <span
-                className={styles.label}
-                onClick={() => (node.isTag ? setTags(node.tagIds, !all) : !searching && toggleExpanded(node.key))}
-              >
-                {node.label}
-                {info?.description && <span className={styles.description}>{info.description}</span>}
-              </span>
-              {node.isTag && info?.unit && <span className={styles.count}>{info.unit}</span>}
-              {!node.isTag && <span className={styles.count}>{node.tagIds.length}</span>}
-            </div>
-          );
-        })}
+        {rows.slice(0, MAX_ROWS).map(renderRow)}
         {rows.length > MAX_ROWS && (
           <div className={styles.empty}>Showing the first {MAX_ROWS} rows. Search to narrow the list.</div>
         )}
@@ -346,7 +370,7 @@ export function TagBrowser({
               {pickedInTree === 0 && pickedVars === 0
                 ? 'Nothing selected'
                 : `${pickedInTree} of ${tagCount} tags selected` +
-                  (pickedVars > 0 ? `, plus ${plural(pickedVars, 'variable')}` : '')}
+                  (pickedVars > 0 ? `, plus ${plural(pickedVars, 'variable pick')}` : '')}
             </span>
             {checked.size > 0 && (
               <Button size="sm" variant="secondary" fill="text" onClick={() => setChecked(new Set())}>
@@ -363,6 +387,24 @@ export function TagBrowser({
       </Modal.ButtonRow>
     </Modal>
   );
+}
+
+/** The rows to draw: each node, then its children when open (always while searching). */
+function flattenTree(nodes: TreeNode[], expanded: Set<string>, searching: boolean): Row[] {
+  const out: Row[] = [];
+  const walk = (list: TreeNode[], depth: number) => {
+    for (const node of list) {
+      if (out.length > MAX_ROWS) {
+        return;
+      }
+      out.push({ node, depth });
+      if (!node.isTag && (searching || expanded.has(node.key))) {
+        walk(node.children, depth + 1);
+      }
+    }
+  };
+  walk(nodes, 0);
+  return out;
 }
 
 // "Site=Southlake, Area=Filling", for the row tooltip.

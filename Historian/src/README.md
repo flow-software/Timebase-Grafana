@@ -52,9 +52,14 @@ Turn on **Live** to stream new values into the panel as the historian records th
 
 ### Variables
 
-Tag names can contain dashboard variables, such as `$site:Line1.Speed`. A multi-value variable expands to one tag per selected value.
+Tag names can contain dashboard variables, such as `CNC:$machine.FeedRate`. A multi-value variable gives one tag per selected value.
 
-A variable whose values are whole tag names, such as `CNC:CNC01.FeedRate`, is listed under **Dashboard variables** at the top of the tree browser with its current values. Tick it like a tag; the query reads every tag it holds when it runs.
+This data source can supply variables itself (variable type **Query**):
+
+- **Folders** lists the folders under a dataset or folder by name, such as CNC01 to CNC05 under CNC. New folders are picked up when the dashboard loads.
+- **Tags** lists tags picked in the tree browser, shown by name, with their ElementIds as values.
+
+Variables appear under **Dashboard variables** at the top of the tree browser. A variable of folders, such as `$machine`, opens like a folder showing the tags of its current folder: tick FeedRate there and the query reads `CNC:$machine.FeedRate`. A variable of tags is ticked whole.
 
 ## Alerting
 

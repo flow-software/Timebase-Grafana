@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.0 (2026-12-02)
+
+- Historian dashboard variables. **Folders** lists the folders under a dataset or folder by name, such as every machine under CNC, and picks up new ones when the dashboard loads. **Tags** lists tags picked in the tree browser, shown by name with their ElementIds as values. Both can use other variables.
+- Tree browser: a variable whose values are folders, such as `$machine` = CNC01, opens like a folder showing the tags of its current folder. A tag ticked there is saved as `CNC:$machine.FeedRate`, so one query follows the variable; no extra variable per tag is needed. Variables whose values are neither tags nor folders are no longer listed.
+- Fix: a multi-value variable inside a tag name, such as `CNC:$machine.AlarmCode` with several machines picked, now gives one tag per value. Before, only a variable that was the whole tag name was split correctly.
+
 ## 3.1.0 (2026-12-01)
 
 - Tree browser: the dashboard's variables are listed in a **Dashboard variables** section above the tags, each with its current values, and can be ticked like a tag, as in the Atlas data source. A ticked `$variable` reads every tag it holds when the query runs. The section follows the search box and is hidden while a field filter is set.
