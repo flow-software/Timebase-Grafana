@@ -58,11 +58,3 @@ git push origin historian-v1.0.1
 ```
 
 That creates a GitHub Release with the per-platform zips, `SHA256SUMS.txt` and `INSTALL.md`. The tag must match the `package.json` version or the release fails.
-
-## Publishing
-
-Before submitting to the Grafana plugin catalog:
-
-1. The plugin ID prefix (`flowsoftware`) must match the Grafana.com organisation slug that signs it.
-2. Add screenshots to `src/img` and list them in `src/plugin.json`.
-3. Build all platforms, sign with `npm run sign` (needs a `GRAFANA_ACCESS_POLICY_TOKEN`), and run the [plugin validator](https://github.com/grafana/plugin-validator). The release workflow does not sign yet; add `npm run sign` to `historian-build.yml` once the token exists.
