@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0 (2026-12-08)
+
+First full release (no longer a pre-release). Same features as 0.4.0; no changes to queries, settings or saved dashboards.
+
+- **Graph**: instances and relationships in the Node Graph panel.
+- **Data**: Current values (table) or Trend (time series) for a selection of instances and properties, time-weighted averages, enumeration labels.
+- **Cypher**: your own Cypher, as a table, time series or node graph, with dashboard variables and `$from`/`$to`.
+- Dashboard variables (instances, properties, relationship types) and Grafana alerting.
+
+Updating from 0.2.0 or earlier is a new install: the plugin ID changed in 0.3.0 to `flowsoftware-timebaseatlas-datasource`.
+
 ## 0.4.0 (2026-12-01)
 
 - Cypher tables now show enumeration labels. A column that returns an enumeration-bound property of a typed variable (`MATCH (p:CNCProduction) RETURN p.AlarmCode.Value AS Alarm`, with or without `.Value` and `AS`) gets the same value mappings as the Data view, so dashboards no longer need hand-made mappings for Atlas codes. Expressions, functions and untyped variables are left as returned.

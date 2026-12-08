@@ -1,4 +1,4 @@
-# Publishes a GitHub Release with the Atlas plugin zips (published as a pre-release while the version is 0.x).
+# Publishes a GitHub Release with the Atlas plugin zips (a 0.x version is published as a pre-release).
 #
 # Bump "version" in Atlas/package.json and add a CHANGELOG.md section for
 # it, then push a matching tag:
