@@ -1,6 +1,6 @@
-# Installing the Timebase Atlas data source (test build)
+# Installing the Timebase Atlas data source
 
-This is an **unsigned test build**. Grafana only loads unsigned plugins that are named in its `allow_loading_unsigned_plugins` setting, so every install below has two parts: put the plugin folder in place, then allow it.
+This plugin is **unsigned**. Grafana only loads unsigned plugins that are named in its `allow_loading_unsigned_plugins` setting, so every install below has two parts: put the plugin folder in place, then allow it.
 
 Grafana Cloud does not load unsigned plugins; use a self-hosted Grafana.
 
@@ -72,7 +72,7 @@ In Grafana go to **Connections → Data sources → Add data source** and search
 | URL | `https://<atlas-host>:4552`, without a path |
 | Default branch | Usually `main` |
 | Default domain | Optional; the domain queries use when they do not pick one |
-| Authentication | Client credentials: token URL `https://<pulse-host>:4542/auth/token`, client ID `Atlas` (or another Pulse client with access to Atlas), and its secret |
+| Authentication: Method | Client credentials: token URL `https://<pulse-host>:4542/auth/token`, client ID `Atlas` (or another Pulse client with access to Atlas), and its secret |
 | Skip certificate verification | On if Atlas and Pulse use the default self-signed certificates |
 
 Select **Save & test**. It should report *Connected to Atlas: N compiled worlds …* and list the compiled domains. Tokens are renewed automatically, so nothing needs re-entering when they expire.

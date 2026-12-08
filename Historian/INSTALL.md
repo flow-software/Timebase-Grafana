@@ -1,6 +1,6 @@
-# Installing the Timebase i3X data source (test build)
+# Installing the Timebase Historian data source
 
-This is an **unsigned test build**. Grafana only loads unsigned plugins that are named in its `allow_loading_unsigned_plugins` setting, so every install below has two parts: put the plugin folder in place, then allow it.
+This plugin is **unsigned**. Grafana only loads unsigned plugins that are named in its `allow_loading_unsigned_plugins` setting, so every install below has two parts: put the plugin folder in place, then allow it.
 
 Grafana Cloud does not load unsigned plugins; use a self-hosted Grafana.
 
@@ -56,7 +56,7 @@ Grafana's image loads plugins from `/var/lib/grafana/plugins` inside the contain
 3. If you already keep Grafana's data in a volume mounted at `/var/lib/grafana`, unzip into that volume's `plugins` folder instead and only add the environment variable.
 4. Restart the container after adding or updating the plugin.
 
-**Reaching the historian from Docker:** inside a container, `localhost` is the container itself. If the Timebase Historian runs on the same machine, use `https://host.docker.internal:4512/i3x/v1`, or attach Grafana to the Timebase stack's Docker network and use `https://historian:4512/i3x/v1`.
+**Reaching the historian from Docker:** inside a container, `localhost` is the container itself. If the Timebase Historian runs on the same machine, use `https://host.docker.internal:4512`, or attach Grafana to the Timebase stack's Docker network and use `https://historian:4512`. For the i3X API, add `/i3x/v1` to either.
 
 ## Check that it loaded
 
@@ -69,9 +69,9 @@ In Grafana go to **Connections → Data sources → Add data source** and search
 
 | Setting | Value for Timebase |
 | --- | --- |
-| API | **Timebase** (native: adds units and descriptions) or **i3X** (the standard API) |
+| API | **Timebase** (the native API, the default: adds units, state labels and descriptions) or **i3X (preview)** (the standard API) |
 | URL | Timebase: `https://<historian-host>:4512`. i3X: `https://<historian-host>:4512/i3x/v1`. Switching the API adjusts it. |
-| Authentication | Client credentials |
+| Authentication: Method | Client credentials |
 | Token URL | `https://<pulse-host>:4542/auth/token` |
 | Client ID / secret | A client registered in Timebase Pulse |
 | Skip certificate verification | On, if Timebase uses its self-generated certificates |

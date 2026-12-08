@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 (2026-12-08)
+
+- `INSTALL.md` no longer calls this a test build, and its Docker and settings notes match the current settings page.
+- Built with Go 1.26.11 and golang.org/x/net 0.62.0, which fix three security advisories reported against the previous build (GO-2026-6859 in the Go standard library, GO-2026-6860 and GO-2026-6866 in x/net). No feature changes.
+
 ## 1.0.0 (2026-12-08)
 
 First full release (no longer a pre-release). Same features as 0.4.0; no changes to queries, settings or saved dashboards.

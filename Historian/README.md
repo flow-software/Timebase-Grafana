@@ -1,6 +1,6 @@
-# Timebase i3X data source for Grafana
+# Timebase Historian data source for Grafana
 
-A backend data source plugin that queries the Timebase Historian's i3X API. The user-facing documentation, which Grafana.com shows, is [src/README.md](src/README.md).
+A backend data source plugin that queries the Timebase Historian, through its native API (the default) or its i3X API. The user-facing documentation, which Grafana.com shows, is [src/README.md](src/README.md).
 
 ## Layout
 
